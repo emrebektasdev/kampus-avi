@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
+import 'route_guide.dart';
+import 'station_entry.dart';
+export 'station_entry.dart';
 import 'game.dart';
 import 'storage.dart';
 import 'campus_art.dart';
@@ -7,19 +9,22 @@ import 'campus_art.dart';
 const gap = SizedBox(height: 16);
 const heading = TextStyle(
   color: ink,
-  fontSize: 28,
+  fontSize: 30,
   height: 1.15,
   fontWeight: FontWeight.w800,
   letterSpacing: -0.8,
 );
 const bodyStyle = TextStyle(color: ink, fontSize: 16, height: 1.45);
-const small = TextStyle(color: teal, fontWeight: FontWeight.w700, fontSize: 13);
+const small = TextStyle(color: teal, fontWeight: FontWeight.w700, fontSize: 14);
 
 Widget panel(Widget child, {Color color = Colors.white}) => Container(
   width: double.infinity,
   padding: const EdgeInsets.all(18),
   decoration: BoxDecoration(
     color: color,
+    border: color == Colors.white
+        ? Border.all(color: const Color(0xffe2e6de))
+        : null,
     borderRadius: BorderRadius.circular(20),
   ),
   child: child,
@@ -108,17 +113,13 @@ class _PlayViewState extends State<PlayView> {
   Future<void> station(bool camera) async {
     final code = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => StationEntry(camera: camera)),
+      MaterialPageRoute(
+        builder: (_) => StationEntry(camera: camera, activate: vm.scan),
+      ),
     );
     if (!mounted || code == null) return;
-    try {
-      await vm.scan(code);
-      if (!mounted) return;
-      selected = vm.scenario.station(code);
-      show(PageMode.task);
-    } on GameError catch (e) {
-      problem(e);
-    }
+    selected = vm.scenario.station(code);
+    show(PageMode.task);
   }
 
   Future<void> submit(Task t) async {
@@ -133,7 +134,7 @@ class _PlayViewState extends State<PlayView> {
       setState(
         () => feedback = run.at(t.id).done
             ? null
-            : 'Yanlış cevap. Tekrar dene.  −5 puan',
+            : 'Yanlış cevap. Tekrar deneyebilirsin.',
       );
     } on GameError catch (e) {
       problem(e);
@@ -142,6 +143,52 @@ class _PlayViewState extends State<PlayView> {
 
   void back() => show(page == PageMode.task ? PageMode.map : PageMode.home);
 
+  void rules() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Nasıl oynanır?', style: heading),
+            gap,
+            const Text(
+              '1. Araştırma Ofisi kartını tara. Kameran yoksa kartın altındaki kodu gir.',
+              style: bodyStyle,
+            ),
+            gap,
+            const Text(
+              '2. Bulmacayı çöz. Görevi tamamlayınca bulduğun parçalar günlüğe eklenir.',
+              style: bodyStyle,
+            ),
+            gap,
+            const Text(
+              '3. Kütüphane ve Laboratuvarı istediğin sırada ziyaret et. İki parçayı birleştirip arşive ulaş.',
+              style: bodyStyle,
+            ),
+            gap,
+            panel(
+              const Text(
+                'Her görev 100 puan. Her yeni ipucu 10 puan, her yanlış cevap 5 puan düşürür. Günlük ücretsizdir.',
+                style: bodyStyle,
+              ),
+              color: fog,
+            ),
+            gap,
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Anladım'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final tab = [
@@ -149,37 +196,74 @@ class _PlayViewState extends State<PlayView> {
       PageMode.journal,
       PageMode.history,
     ].indexOf(page);
+    final isHome = page == PageMode.home;
     return PopScope(
-      canPop: page == PageMode.home,
+      canPop: isHome,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) back();
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: page == PageMode.home
-              ? const Icon(Icons.explore, size: 31)
+          toolbarHeight: 68,
+          leadingWidth: 60,
+          leading: isHome
+              ? const Icon(Icons.explore_rounded, size: 34, color: teal)
               : BackButton(onPressed: back),
           titleSpacing: 0,
-          title: const Text(
-            'Kampüs Avı',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Kampüs Avı',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -.7,
+              ),
+            ),
           ),
           actions: [
-            if (vm.current != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 18),
-                child: Text('${run.total} puan', style: small),
+            if (vm.current != null && !isHome)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xffffebbf),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.stars_rounded, size: 18, color: rust),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${run.total} puan',
+                      style: small.copyWith(color: ink, fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
+            IconButton(
+              tooltip: 'Nasıl oynanır?',
+              onPressed: rules,
+              icon: const Icon(Icons.help_outline_rounded),
+            ),
+            const SizedBox(width: 6),
           ],
         ),
         body: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 550),
+              constraints: const BoxConstraints(maxWidth: 560),
               child: SingleChildScrollView(
-                key: ValueKey(page),
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                key: ValueKey((
+                  page,
+                  vm.current?.started,
+                  selected?.id,
+                  selected == null ? null : vm.current?.at(selected!.id).done,
+                )),
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: switch (page) {
@@ -197,14 +281,14 @@ class _PlayViewState extends State<PlayView> {
         bottomNavigationBar: tab < 0
             ? null
             : NavigationBar(
-                backgroundColor: Colors.white,
-                indicatorColor: const Color(0xffc4ebd9),
                 selectedIndex: tab,
+                height: 72,
                 onDestinationSelected: (i) =>
                     show([PageMode.map, PageMode.journal, PageMode.history][i]),
                 destinations: const [
                   NavigationDestination(
                     icon: Icon(Icons.route_outlined),
+                    selectedIcon: Icon(Icons.route),
                     label: 'Görevler',
                   ),
                   NavigationDestination(
@@ -223,167 +307,335 @@ class _PlayViewState extends State<PlayView> {
 
   List<Widget> home() => [
     ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(26),
       child: const AspectRatio(
-        aspectRatio: 1.7,
+        aspectRatio: 380 / 286,
         child: CustomPaint(painter: CampusArt()),
       ),
     ),
-    const SizedBox(height: 26),
-    const Text('SENARYO 01     /     5 İSTASYON', style: small),
-    gap,
-    Text(vm.scenario.root.name, style: heading.copyWith(fontSize: 36)),
+    const SizedBox(height: 24),
+    Row(
+      children: [
+        Container(width: 28, height: 3, color: rust),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'KAMPÜS GİZEMİ   /   01',
+            style: small.copyWith(
+              color: rust,
+              letterSpacing: 1.4,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 9),
+    Text(
+      vm.scenario.root.name,
+      style: heading.copyWith(fontSize: 42, letterSpacing: -1.7, height: 1.08),
+    ),
     const SizedBox(height: 10),
     const Text(
-      'Bir araştırma dosyası kayboldu. İstasyonlardaki QR kodlarını tara, iki ipucunu birleştir ve arşivi aç.',
+      'Bir araştırma dosyası kayıp. Kampüse gizlenen iki parçayı bul ve arşivin kilidini aç.',
       style: bodyStyle,
     ),
-    const SizedBox(height: 24),
-    if (vm.current != null) ...[
+    const SizedBox(height: 20),
+    if (vm.current == null) ...[
+      const Wrap(
+        spacing: 20,
+        runSpacing: 8,
+        children: [
+          Info(icon: Icons.pin_drop_outlined, label: '5 istasyon'),
+          Info(icon: Icons.star_border_rounded, label: '500 puan'),
+          Info(icon: Icons.wifi_off, label: 'Çevrimdışı'),
+        ],
+      ),
+      const SizedBox(height: 26),
+    ] else ...[
+      progress(compact: true),
+      gap,
       FilledButton.icon(
         onPressed: () => show(PageMode.map),
         icon: const Icon(Icons.arrow_forward_rounded),
-        label: Text(
-          run.finished
-              ? 'Sonuçları gör'
-              : 'Devam et  ·  ${run.scenario.root.completed(run)}/5',
-        ),
+        iconAlignment: IconAlignment.end,
+        label: Text(run.finished ? 'Sonuçları gör' : 'Devam et'),
       ),
       const SizedBox(height: 10),
     ],
-    FilledButton.icon(
-      onPressed: start,
-      style: vm.current == null
-          ? null
-          : FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: ink,
-            ),
-      icon: const Icon(Icons.flag_rounded),
-      label: const Text('Yeni oyun'),
-    ),
-    gap,
-    const Text(
-      'İpucu −10   •   Yanlış cevap −5   •   En çok 500 puan',
-      textAlign: TextAlign.center,
-      style: TextStyle(color: ink),
-    ),
+    if (vm.current == null)
+      FilledButton.icon(
+        onPressed: start,
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.arrow_forward_rounded),
+        label: const Text('Yeni oyun'),
+      )
+    else
+      OutlinedButton(onPressed: start, child: const Text('Yeni oyun')),
+    if (vm.current == null)
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: TextButton.icon(
+          onPressed: rules,
+          icon: const Icon(Icons.menu_book_outlined, size: 19),
+          label: const Text('Oyun kuralları'),
+        ),
+      ),
   ];
 
-  List<Widget> route() {
+  Widget progress({bool compact = false}) {
     final root = vm.scenario.root;
-    return [
-      panel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final n = root.completed(run);
+    final color = compact ? ink : Colors.white;
+    return panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!compact) ...[
             Text(
-              run.finished ? 'Dosyayı buldun!' : 'Kayıp Dosya',
-              style: heading.copyWith(color: Colors.white),
+              run.finished ? 'Dosyayı buldun!' : 'Görev rotası',
+              style: heading.copyWith(color: color, fontSize: 25),
             ),
-            gap,
-            Text(
-              run.finished
-                  ? 'Toplam ${run.total} / 500 puan'
-                  : '${root.completed(run)} / ${root.count} istasyon tamamlandı',
-              style: bodyStyle.copyWith(color: Colors.white),
-            ),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(
-              value: root.completed(run) / root.count,
-              backgroundColor: teal,
-              color: gold,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(6),
-            ),
+            const SizedBox(height: 8),
           ],
-        ),
-        color: ink,
+          Text(
+            run.finished
+                ? '${run.total} / 500 puan'
+                : '$n / ${root.count} görev tamamlandı${compact ? "  ·  ${run.total} puan" : ""}',
+            style: bodyStyle.copyWith(color: color, fontSize: 15),
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            label: '${root.count} görevden $n tanesi tamamlandı',
+            child: Row(
+              children: [
+                for (int i = 0; i < root.count; i++)
+                  Expanded(
+                    child: Container(
+                      height: 7,
+                      margin: EdgeInsets.only(
+                        right: i == root.count - 1 ? 0 : 5,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        color: i < n
+                            ? (compact ? teal : gold)
+                            : (compact
+                                  ? const Color(0xffaec9be)
+                                  : const Color(0xff466366)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
-      gap,
-      if (!run.finished)
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => station(true),
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('QR tara'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => station(false),
-                style: FilledButton.styleFrom(
-                  backgroundColor: gold,
-                  foregroundColor: ink,
-                ),
-                icon: const Icon(Icons.keyboard_outlined),
-                label: const Text('Kod gir'),
-              ),
-            ),
-          ],
-        )
-      else
-        FilledButton(onPressed: start, child: const Text('Yeni oyun')),
-      for (final group in vm.scenario.groups) ...[
-        const SizedBox(height: 22),
-        Text(
-          '${group.name}   ·   ${group.completed(run)}/${group.count}',
-          style: small,
-        ),
-        const SizedBox(height: 10),
-        for (final task in group.children.cast<Task>()) tile(task),
-      ],
-    ];
+      color: compact ? fog : ink,
+    );
   }
 
-  Widget tile(Task task) {
-    final state = run.state(task.id);
-    final locked = state is Locked;
-    final desc = switch (state) {
+  List<Widget> route() => [
+    progress(),
+    gap,
+    if (!run.finished)
+      LayoutBuilder(
+        builder: (context, box) {
+          final vertical =
+              MediaQuery.textScalerOf(context).scale(16) > 21 ||
+              box.maxWidth < 290;
+          final buttons = [
+            FilledButton.icon(
+              onPressed: () => station(true),
+              style: FilledButton.styleFrom(backgroundColor: teal),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('QR tara'),
+            ),
+            FilledButton.icon(
+              onPressed: () => station(false),
+              style: FilledButton.styleFrom(
+                backgroundColor: gold,
+                foregroundColor: ink,
+              ),
+              icon: const Icon(Icons.keyboard_outlined),
+              label: const Text('Kod gir'),
+            ),
+          ];
+          return vertical
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    buttons.first,
+                    const SizedBox(height: 8),
+                    buttons.last,
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: buttons.first),
+                    const SizedBox(width: 10),
+                    Expanded(child: buttons.last),
+                  ],
+                );
+        },
+      )
+    else ...[
+      panel(
+        Column(
+          children: [
+            const Icon(Icons.emoji_events_rounded, color: rust, size: 40),
+            const SizedBox(height: 8),
+            Text(
+              '${run.values.values.fold<int>(0, (a, p) => a + p.wrong)} yanlış  ·  ${run.values.values.fold<int>(0, (a, p) => a + p.used.length)} ipucu',
+              style: bodyStyle,
+            ),
+          ],
+        ),
+      ),
+      gap,
+      FilledButton(onPressed: start, child: const Text('Yeni oyun')),
+    ],
+    if (vm.hasChoice) ...[gap, recommendation()],
+    for (final group in vm.scenario.groups) ...[
+      const SizedBox(height: 22),
+      Text(
+        '${group.name}   ·   ${group.completed(run)}/${group.count}',
+        style: small,
+      ),
+      const SizedBox(height: 10),
+      for (final task in group.children.cast<Task>()) tile(task),
+    ],
+  ];
+
+  Widget recommendation() {
+    final task = vm.suggestion!;
+    final short = vm.preference is ShortWalk;
+    return panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Öneri · ${task.name}',
+              style: bodyStyle.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            short
+                ? 'Ofisten yaklaşık ${task.walkMinutes} dk. Süreler senaryoya aittir.'
+                : 'Daha kolay bulmacayla başla. İki sıra da geçerli.',
+            style: bodyStyle.copyWith(fontSize: 14),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final pair in const [
+                ('Kısa yürüyüş', ShortWalk()),
+                ('Kolay bulmaca', EasyPuzzle()),
+              ])
+                ChoiceChip(
+                  label: Text(pair.$1),
+                  selected: vm.preference == pair.$2,
+                  selectedColor: gold,
+                  backgroundColor: Colors.white,
+                  showCheckmark: false,
+                  side: BorderSide.none,
+                  labelStyle: const TextStyle(
+                    color: ink,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  onSelected: (_) => setState(() => vm.preference = pair.$2),
+                ),
+            ],
+          ),
+        ],
+      ),
+      color: fog,
+    );
+  }
+
+  Widget tile(Task t) {
+    final s = run.state(t.id);
+    final locked = s is Locked;
+    final desc = switch (s) {
       Locked(:final requires) => 'Kilitli  ·  Önce ${requires.join(" ve ")}',
-      Completed() => 'Tamamlandı  ·  ${run.at(task.id).points} puan',
+      Completed() => 'Tamamlandı  ·  ${run.at(t.id).points} puan',
       Ready() => 'Hazır  ·  Kartı tara',
       Playing() => 'Devam ediyor',
     };
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-        tileColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        leading: CircleAvatar(
-          backgroundColor: locked ? paper : const Color(0xffcfefdd),
-          child: Text(
-            task.id,
-            style: const TextStyle(color: ink, fontWeight: FontWeight.w700),
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: locked ? const Color(0xffedece6) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: locked
+              ? null
+              : () {
+                  if (s is Ready) {
+                    station(true);
+                    return;
+                  }
+                  selected = t;
+                  show(PageMode.task);
+                },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  height: 44,
+                  width: 44,
+                  decoration: BoxDecoration(
+                    color: locked ? Colors.white : fog,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    stationIcon(t.id),
+                    color: locked ? const Color(0xff576561) : teal,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${t.id}  ·  ${t.name}',
+                        style: bodyStyle.copyWith(
+                          fontWeight: FontWeight.bold,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        desc,
+                        style: small.copyWith(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13,
+                          color: locked ? const Color(0xff495956) : teal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  locked
+                      ? Icons.lock_outline
+                      : s is Completed
+                      ? Icons.check_circle
+                      : Icons.chevron_right,
+                  color: locked ? const Color(0xff576561) : teal,
+                  size: 21,
+                ),
+              ],
+            ),
           ),
         ),
-        title: Text(
-          task.name,
-          style: const TextStyle(color: ink, fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(desc),
-        trailing: Icon(
-          locked
-              ? Icons.lock_outline
-              : state is Completed
-              ? Icons.check_circle
-              : Icons.chevron_right,
-          color: locked ? Colors.black54 : teal,
-        ),
-        onTap: locked
-            ? null
-            : () {
-                if (state is Ready) {
-                  station(true);
-                  return;
-                }
-                selected = task;
-                show(PageMode.task);
-              },
       ),
     );
   }
@@ -391,7 +643,7 @@ class _PlayViewState extends State<PlayView> {
   List<Widget> detail(Task t) {
     final p = run.at(t.id);
     return [
-      Text('İSTASYON  /  ${t.id}', style: small),
+      Info(icon: stationIcon(t.id), label: 'İstasyon  ·  ${t.id}'),
       gap,
       Text(t.name, style: heading),
       gap,
@@ -422,7 +674,7 @@ class _PlayViewState extends State<PlayView> {
           child: Text(run.finished ? 'Sonuçları gör' : 'Görevlere dön'),
         ),
       ] else ...[
-        panel(Text(t.question, style: bodyStyle)),
+        panel(Text(t.question, style: bodyStyle.copyWith(fontSize: 17))),
         gap,
         if (t.id == 'T4' || t.id == 'T5') ...[
           for (final entry in run.journal.entries.where(
@@ -435,22 +687,33 @@ class _PlayViewState extends State<PlayView> {
           for (final option in t.options)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 52),
-                  backgroundColor: input.text == option ? gold : Colors.white,
-                  foregroundColor: ink,
+              child: Semantics(
+                selected: input.text == option,
+                child: OutlinedButton.icon(
+                  icon: Icon(
+                    input.text == option
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                    backgroundColor: input.text == option ? fog : Colors.white,
+                    foregroundColor: ink,
+                  ),
+                  onPressed: () => setState(() {
+                    input.text = option;
+                    feedback = null;
+                  }),
+                  label: Text(option, textAlign: TextAlign.center),
                 ),
-                onPressed: () => setState(() {
-                  input.text = option;
-                  feedback = null;
-                }),
-                child: Text(option, textAlign: TextAlign.center),
               ),
             )
         else
           TextField(
             controller: input,
+            onChanged: (_) {
+              if (feedback != null) setState(() => feedback = null);
+            },
             onSubmitted: (_) => submit(t),
             keyboardType: t.kind == AnswerKind.number
                 ? TextInputType.number
@@ -507,21 +770,35 @@ class _PlayViewState extends State<PlayView> {
     const Text('İpucu günlüğü', style: heading),
     gap,
     if (run.journal.isEmpty)
-      const Text(
-        'Görevleri tamamladıkça bulduğun parçalar burada birikecek.',
-        style: bodyStyle,
+      panel(
+        const Column(
+          children: [
+            Icon(Icons.auto_stories_outlined, color: teal, size: 52),
+            gap,
+            Text('Henüz bir ipucu yok', style: small),
+            gap,
+            Text(
+              'Her görevin sonunda bulduğun parça buraya kaydedilir. İlk notu almak için Araştırma Ofisi’ne git.',
+              style: bodyStyle,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     for (final e in run.journal.entries) ...[
       panel(
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${e.key}  /  ${vm.scenario.tasks[e.key]!.name}',
-              style: small,
+            Info(
+              icon: stationIcon(e.key),
+              label: '${e.key}  /  ${vm.scenario.tasks[e.key]!.name}',
             ),
             const SizedBox(height: 8),
-            Text(e.value, style: bodyStyle),
+            SelectableText(
+              e.value,
+              style: bodyStyle.copyWith(fontWeight: FontWeight.w600),
+            ),
           ],
         ),
       ),
@@ -531,13 +808,23 @@ class _PlayViewState extends State<PlayView> {
   List<Widget> history() => [
     const Text('Oyun geçmişi', style: heading),
     gap,
+    if (vm.games.any((g) => g.finished)) ...[
+      panel(
+        Text(
+          'En iyi sonuç  ·  ${vm.games.where((g) => g.finished).map((g) => g.total).reduce((a, b) => a > b ? a : b)} puan',
+          style: bodyStyle.copyWith(fontWeight: FontWeight.bold),
+        ),
+        color: fog,
+      ),
+      gap,
+    ],
     for (final game in vm.games) ...[
       panel(
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${DateTime.fromMicrosecondsSinceEpoch(game.started).toString().substring(0, 16)}   ·   ${game.finished
+              '${localTime(game.started)}   ·   ${game.finished
                   ? "Bitti"
                   : game == run
                   ? "Etkin"
@@ -557,89 +844,31 @@ class _PlayViewState extends State<PlayView> {
   ];
 }
 
-class StationEntry extends StatefulWidget {
-  const StationEntry({super.key, required this.camera});
-  final bool camera;
-  @override
-  State<StationEntry> createState() => _StationEntryState();
+String localTime(int value) {
+  final d = DateTime.fromMicrosecondsSinceEpoch(value);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}.${two(d.month)}.${d.year}  ${two(d.hour)}:${two(d.minute)}';
 }
 
-class _StationEntryState extends State<StationEntry> {
-  final input = TextEditingController();
-  late bool camera = widget.camera;
-  bool sent = false;
-  @override
-  void dispose() {
-    input.dispose();
-    super.dispose();
-  }
+IconData stationIcon(String id) => switch (id) {
+  'T1' => Icons.business_center_outlined,
+  'T2' => Icons.local_library_outlined,
+  'T3' => Icons.science_outlined,
+  'T4' => Icons.groups_outlined,
+  _ => Icons.inventory_2_outlined,
+};
 
-  void send(String? code) {
-    if (!mounted || sent || code == null || code.trim().isEmpty) return;
-    sent = true;
-    Navigator.pop(context, code);
-  }
-
+class Info extends StatelessWidget {
+  const Info({super.key, required this.label, required this.icon});
+  final String label;
+  final IconData icon;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(camera ? 'QR tara' : 'Kod gir')),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(22),
-        children: [
-          if (camera) ...[
-            const Text('Karttaki QR kodunu kameraya göster.', style: bodyStyle),
-            gap,
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: MobileScanner(
-                  placeholderBuilder: (_) =>
-                      const Center(child: CircularProgressIndicator()),
-                  errorBuilder: (_, _) => const Center(
-                    child: Text(
-                      'Kamera açılamadı. Kamera iznini kontrol et veya karttaki kodu elle gir.',
-                      style: bodyStyle,
-                    ),
-                  ),
-                  onDetect: (capture) {
-                    if (!camera) return;
-                    for (final item in capture.barcodes) {
-                      if (item.format == BarcodeFormat.qrCode) {
-                        send(item.rawValue);
-                      }
-                    }
-                  },
-                ),
-              ),
-            ),
-            gap,
-            FilledButton(
-              onPressed: () => setState(() => camera = false),
-              child: const Text('Kod gir'),
-            ),
-          ] else ...[
-            const Text(
-              'QR kartının altında yazan istasyon kodunu gir.',
-              style: bodyStyle,
-            ),
-            gap,
-            TextField(
-              controller: input,
-              autofocus: true,
-              textCapitalization: TextCapitalization.characters,
-              onSubmitted: send,
-              decoration: const InputDecoration(labelText: 'İstasyon kodu'),
-            ),
-            gap,
-            FilledButton(
-              onPressed: () => send(input.text),
-              child: const Text('İstasyona git'),
-            ),
-          ],
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: teal, size: 20),
+      const SizedBox(width: 6),
+      Flexible(child: Text(label, style: small.copyWith(fontSize: 13))),
+    ],
   );
 }

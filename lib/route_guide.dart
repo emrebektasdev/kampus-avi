@@ -30,8 +30,9 @@ class RouteGuide {
   Task? suggest(Run run) {
     Task? best;
     for (final task in candidates(run)) {
-      if (best == null || strategy.priority(task) < strategy.priority(best))
+      if (best == null || strategy.priority(task) < strategy.priority(best)) {
         best = task;
+      }
     }
     return best;
   }
