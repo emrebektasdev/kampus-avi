@@ -12,6 +12,8 @@ abstract interface class Objective {
 
 enum AnswerKind { choice, number, text }
 
+enum Difficulty { easy, normal, hard }
+
 class Task implements Objective {
   Task(
     this.id,
@@ -22,12 +24,16 @@ class Task implements Objective {
     List<String> hints, {
     List<String> needs = const [],
     this.kind = AnswerKind.text,
+    this.walkMinutes = 1,
+    this.difficulty = Difficulty.easy,
     this.options = const [],
   }) : hints = List.unmodifiable(hints),
        needs = List.unmodifiable(needs);
   final String id, name, question, solution, note;
   final List<String> hints, needs, options;
   final AnswerKind kind;
+  final int walkMinutes;
+  final Difficulty difficulty;
 
   bool accepts(String raw) {
     final value = raw.trim();

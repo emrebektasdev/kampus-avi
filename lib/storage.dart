@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'game.dart';
+import 'route_guide.dart';
 
 abstract interface class Games {
   Future<void> save(Run run);
@@ -65,6 +66,11 @@ class GameViewModel {
   final List<Run> _games;
   List<Run> get games => List.unmodifiable(_games);
   Run? get current => _games.firstOrNull;
+  RouteStrategy preference = const ShortWalk();
+  Task? get suggestion =>
+      current == null ? null : RouteGuide(preference).suggest(current!);
+  bool get hasChoice =>
+      current != null && RouteGuide.candidates(current!).length > 1;
   final _listeners = <GameObserver>{};
   bool _saving = false;
   void subscribe(GameObserver listener) => _listeners.add(listener);
