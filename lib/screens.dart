@@ -45,6 +45,7 @@ class _PlayViewState extends State<PlayView> {
   PageMode page = PageMode.home;
   Task? selected;
   final input = TextEditingController();
+  final hiddenHints = <int>{};
   String? feedback;
   @override
   void initState() {
@@ -67,6 +68,7 @@ class _PlayViewState extends State<PlayView> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       page = target;
+      hiddenHints.clear();
       feedback = null;
       input.clear();
     });
@@ -80,6 +82,71 @@ class _PlayViewState extends State<PlayView> {
   }
 
   Future<void> start() async {
+    final selectedScenario = await showModalBottomSheet<Scenario>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Senaryo seç', style: heading),
+              gap,
+              Material(
+                color: fog,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => Navigator.pop(ctx, vm.scenario),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.folder_open_rounded,
+                          color: teal,
+                          size: 32,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                vm.scenario.root.name,
+                                style: bodyStyle.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                '${vm.scenario.root.count} istasyon  ·  Çevrimdışı',
+                                style: small,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_rounded, color: ink),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              gap,
+              Center(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Vazgeç'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || selectedScenario == null) return;
     if (vm.current != null && !run.finished) {
       final ok = await showDialog<bool>(
         context: context,
@@ -103,7 +170,7 @@ class _PlayViewState extends State<PlayView> {
       if (ok != true || !mounted) return;
     }
     try {
-      await vm.start();
+      await vm.start(selectedScenario);
       if (mounted) show(PageMode.map);
     } on GameError catch (e) {
       problem(e);
@@ -659,7 +726,9 @@ class _PlayViewState extends State<PlayView> {
                 style: heading.copyWith(fontSize: 21),
               ),
               gap,
-              Text(t.note, style: bodyStyle),
+              Text('Doğru cevap · ${p.answer}', style: small),
+              gap,
+              Text(run.journal[t.id]!, style: bodyStyle),
               gap,
               Text(
                 '${p.wrong} yanlış   ·   ${p.used.length} ipucu',
@@ -746,9 +815,30 @@ class _PlayViewState extends State<PlayView> {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: p.used.contains(i)
-                ? panel(
-                    Text(t.hints[i], style: bodyStyle),
-                    color: const Color(0xffffeabf),
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!hiddenHints.contains(i))
+                        panel(
+                          Text(t.hints[i], style: bodyStyle),
+                          color: const Color(0xffffeabf),
+                        ),
+                      TextButton.icon(
+                        icon: Icon(
+                          hiddenHints.contains(i)
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                        label: Text(
+                          hiddenHints.contains(i)
+                              ? 'İpucu ${i + 1} · Göster (ücretsiz)'
+                              : 'İpucu ${i + 1} · Gizle',
+                        ),
+                        onPressed: () => setState(() {
+                          if (!hiddenHints.add(i)) hiddenHints.remove(i);
+                        }),
+                      ),
+                    ],
                   )
                 : OutlinedButton.icon(
                     onPressed: () async {

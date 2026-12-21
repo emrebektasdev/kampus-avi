@@ -41,7 +41,9 @@ class SqlGames implements Games {
       return Run(
         scenario,
         row['started'] as int,
-        data.map((id, p) => MapEntry(id, Progress.fromJson(p))),
+        data.map(
+          (id, p) => MapEntry(id, Progress.fromJson(p, scenario.tasks[id]!)),
+        ),
       );
     }).toList();
   }
@@ -99,7 +101,8 @@ class GameViewModel {
     }
   }
 
-  Future<void> start() => _commit(Run.fresh(scenario));
+  Future<void> start([Scenario? selected]) =>
+      _commit(Run.fresh(selected ?? scenario));
   Future<void> scan(String code) async => _commit(current!.scan(code));
   Future<void> answer(String id, String input) async =>
       _commit(current!.answer(id, input));

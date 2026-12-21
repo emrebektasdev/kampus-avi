@@ -123,7 +123,7 @@ sealed class TaskState {
   const TaskState(this.label);
   final String label;
   Progress scan(Progress p) => p;
-  Progress answer(Progress p, bool correct) =>
+  Progress answer(Progress p, Task task, String input) =>
       throw GameError('$label durumunda cevap verilemez.');
   Progress hint(Progress p, int index) =>
       throw GameError('$label durumunda ipucu açılamaz.');
@@ -155,8 +155,10 @@ class Playing extends TaskState {
         );
 
   @override
-  Progress answer(Progress p, bool correct) => correct
+  Progress answer(Progress p, Task task, String input) => task.accepts(input)
       ? Progress(
+          answer: input.trim(),
+          note: task.note,
           wrong: p.wrong,
           used: p.used,
           points: max(0, 100 - 10 * p.used.length - 5 * p.wrong),
@@ -167,7 +169,7 @@ class Playing extends TaskState {
 class Completed extends TaskState {
   const Completed() : super('Tamamlandı');
   @override
-  Progress answer(Progress p, bool correct) =>
+  Progress answer(Progress p, Task task, String input) =>
       throw const GameError('Bu görevin puanı zaten kaydedildi.');
 }
 
@@ -177,11 +179,14 @@ class Progress {
     this.wrong = 0,
     this.used = const {},
     this.points,
+    this.answer,
+    this.note,
   });
   final bool active;
   final int wrong;
   final Set<int> used;
   final int? points;
+  final String? answer, note;
   bool get done => points != null;
 
   Map<String, dynamic> toJson() => {
@@ -189,12 +194,17 @@ class Progress {
     'wrong': wrong,
     'used': used.toList(),
     'points': points,
+    if (done) 'answer': answer,
+    if (done) 'note': note,
   };
-  factory Progress.fromJson(Map<String, dynamic> row) => Progress(
+  // 0.2.0 kayıtlarında yalnızca puan vardı. O sürümün senaryosu değişmedi.
+  factory Progress.fromJson(Map<String, dynamic> row, Task task) => Progress(
     active: row['active'],
     wrong: row['wrong'],
     used: Set<int>.unmodifiable((row['used'] as List).cast<int>()),
     points: row['points'],
+    answer: row['points'] == null ? null : row['answer'] ?? task.solution,
+    note: row['points'] == null ? null : row['note'] ?? task.note,
   );
 }
 
@@ -212,7 +222,7 @@ class Run {
   bool get finished => scenario.root.completed(this) == scenario.root.count;
   Map<String, String> get journal => {
     for (final t in scenario.tasks.values)
-      if (at(t.id).done) t.id: t.note,
+      if (at(t.id).done) t.id: at(t.id).note!,
   };
 
   List<String> missing(String id) =>
@@ -239,5 +249,5 @@ class Run {
   }
 
   Run answer(String id, String input) =>
-      _change(id, state(id).answer(at(id), scenario.tasks[id]!.accepts(input)));
+      _change(id, state(id).answer(at(id), scenario.tasks[id]!, input));
 }

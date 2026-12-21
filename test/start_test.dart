@@ -36,6 +36,8 @@ void main() {
     }
 
     await tap('Yeni oyun');
+    expect(find.text('Senaryo seç'), findsOneWidget);
+    await tap('Kayıp Dosya');
     await tap('Kod gir');
     await tester.enterText(find.byType(TextField), 'KA1-T1');
     await tap('İstasyona git');
@@ -63,6 +65,7 @@ void main() {
     }
     expect(find.textContaining('500 / 500'), findsOneWidget);
     await tap('Yeni oyun');
+    await tap('Kayıp Dosya');
     expect(model.current!.total, 0);
     expect(model.games.last.total, 500);
   });
