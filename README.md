@@ -12,7 +12,7 @@ Flutter ile yazılmış, çevrimdışı çalışan bir Android oyunu. Beş istas
 
 ## Oynamak için
 
-[İstasyon kartlarını](demo/Istasyon-Kartlari.pdf) ayrı bir ekranda aç veya yazdır. Yeni bir oyun başlatıp Araştırma Ofisi kartını tara. Kamera kullanamıyorsan **Kod gir** ile kartın altındaki `KA1-T1` kodunu yaz.
+[İstasyon kartlarını](demo/Istasyon-Kartlari.pdf) ayrı bir ekranda aç veya yazdır. **Yeni oyun → Kayıp Dosya** seçimiyle başla. Araştırma Ofisi kartını tara. Kamera kullanamıyorsan **Kod gir** ile kartın altındaki `KA1-T1` kodunu yaz.
 
 İlk görevden sonra iki istasyon açılır. **Kısa yürüyüş** ofisten iki dakika uzaktaki laboratuvarı, **Kolay bulmaca** kütüphaneyi önerir. Süreler hikâyenin parçasıdır. İki sırada da oyun tamamlanabilir.
 
@@ -29,7 +29,20 @@ flutter pub get
 flutter run
 ```
 
+ZIP ile çalışıyorsan arşivi çıkar, `kampus_avi` klasöründe son iki komutu çalıştır. Paketteki deneme APK’sını doğrudan kurmak için bağlı Android cihazda `adb install -r KampusAvi.apk` kullan. İlk taramada Android kamera izni ister. İzin vermeden de elle kod girebilirsin.
+
 Deneme APK’sı için `flutter build apk --debug` çalıştır. Windows’ta Türkçe karakter içeren bir dizinde shader derleme hatası alırsan PowerShell üzerinden `.\build-apk.ps1` kullan. Bu betik geçici dizinde derleme yapar ve proje köküne `KampusAvi.apk` dosyasını kopyalar.
+
+## Giriş, puan ve kayıt
+
+- Android’de `mobile_scanner 7.5.1` paketinin uygulamayla gelen ML Kit modeli kullanılır. `StationEntry`, yalnız QR biçimindeki algılamaların metnini alır. Elle girilen kod da aynı `GameViewModel.scan` yolundan geçer. `Scenario.station` önce biçimi, sonra KA1 senaryosunu ve görev kodunu denetler. Görev durumuna göre `Run.scan` başlatmayı kabul eder veya reddeder.
+- Cevabın başındaki ve sonundaki boşluklar atılır. Seçenek bire bir eşleşir. Sayısal cevap işaretsiz ondalık tam sayıdır, tolerans sıfırdır. Başta sıfır kabul edilir. Kutu kodu metindir. Kısa yanıtlar Dart `toUpperCase()` ile karşılaştırılır. Örneğin `atlas` kabul edilir.
+- Puan yalnızca doğru cevapta `max(0, 100 − 10 × farklı ipucu − 5 × yanlış cevap)` olarak yazılır. Bir kez açılmış ipucunu gizleyip ücretsiz gösterebilirsin. Günlük bulguları da ücretsizdir.
+- `sqflite 2.4.2+1` ile her oturum tek satırda tutulur. Tamamlanan görevde doğru yanıt, bulgu ve puan birlikte yazılır. 0.2.0 kayıtlarında bulunmayan cevap ve bulgular o senaryonun standart değerleriyle gösterilir. Yeni oyun önceki sonuçları korur. Sadece son oturum sürdürülebilir.
+
+## Gösterim materyali
+
+Çalışan senaryo [lib/content.dart](lib/content.dart) içindedir. `dart tool/export_scenario.dart` tüm soruları, iki ipucunu, cevapları, önkoşulları ve kart kodlarını `demo/senaryo.json` dosyasına yazar. Öğretim elemanına ayrılan ZIP ayrıca bu dökümü, kısa cevap anahtarını ve tasarım PDF’sini içerir. [Kabul sonuçları ve sınıf denemesi](KABUL.md) altı bireysel kontrolü açıklar.
 
 ## Kodda nereden başlamalı?
 
@@ -51,7 +64,7 @@ flutter test -r expanded
 
 Testler iki görev sırasını, geçersiz kodları, tekrar ödül verilmemesini, SQLite yeniden açılışını, alternatif önerileri ve büyütülmüş yazıyla kullanımı kapsar. [Rota testi](test/route_guide_test.dart) yeni bir tercih eklemenin örneğini de içerir.
 
-Android 14 emülatöründe uçak modunda [kamera izni reddedildi](demo/denied.png). Elle girişle ilk görev tamamlandı. [Kolay bulmaca](demo/easy.png) seçildiğinde öneri değişti ve puan aynı kaldı. Uygulama kapatılıp açıldığında [ilerleme geri geldi](demo/resumed.png).
+0.2.0’da Android 14 emülatöründe uçak modunda [kamera izni reddedildi](demo/denied.png). Elle girişle ilk görev tamamlandı. [Kolay bulmaca](demo/easy.png) seçildiğinde öneri değişti ve puan aynı kaldı. Uygulama kapatılıp açıldığında [ilerleme geri geldi](demo/resumed.png).
 
 ## Kaynaklar
 

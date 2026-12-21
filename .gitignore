@@ -9,6 +9,8 @@
 .env*
 /PLAN.md
 /demo/Cevap-Anahtari.pdf
+/demo/Senaryo.pdf
+/demo/senaryo.json
 /demo/Tasarim.pdf
 /teslim/
 *.pyc
